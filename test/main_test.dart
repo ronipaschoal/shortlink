@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shortlink/main.dart';
+import 'package:shortlink/models/shortcut_entry.dart';
 import 'package:shortlink/repositories/shorten_link/shorten_link_repository_interface.dart';
 import 'package:shortlink/services/shortcut_history/shortcut_history_service_interface.dart';
 import 'package:shortlink/ui/theme/sl_theme.dart';
@@ -20,7 +21,9 @@ void main() {
     await getIt.reset();
 
     final historyService = _MockShortcutHistoryService();
-    when(() => historyService.getHistory()).thenAnswer((_) async => []);
+    when(
+      () => historyService.getHistory(),
+    ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
 
     getIt.registerLazySingleton<IShortenLinkRepository>(
       () => _MockShortenLinkRepository(),

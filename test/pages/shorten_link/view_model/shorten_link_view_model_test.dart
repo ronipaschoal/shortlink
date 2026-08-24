@@ -51,7 +51,9 @@ void main() {
           originalUrl: 'https://example.com',
         ),
       ];
-      when(() => historyService.getHistory()).thenAnswer((_) async => history);
+      when(
+        () => historyService.getHistory(),
+      ).thenAnswer((_) async => (data: history, error: null));
 
       await viewModel.loadHistory();
 
@@ -59,12 +61,26 @@ void main() {
       expect(state.shortenedLink, isNull);
       expect(state.history, history);
     });
+
+    test('emits error state when getHistory fails', () async {
+      when(() => historyService.getHistory()).thenAnswer(
+        (_) async => (data: null, error: 'Failed to load history: bad data'),
+      );
+
+      await viewModel.loadHistory();
+
+      final state = viewModel.state as ShortenLinkErrorState;
+      expect(state.errorMessage, 'Failed to load history: bad data');
+      expect(state.history, isEmpty);
+    });
   });
 
   group('clearHistory', () {
     test('clears the history then reloads it as empty', () async {
-      when(() => historyService.clearHistory()).thenAnswer((_) async {});
-      when(() => historyService.getHistory()).thenAnswer((_) async => []);
+      when(() => historyService.clearHistory()).thenAnswer((_) async => null);
+      when(
+        () => historyService.getHistory(),
+      ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
 
       await viewModel.clearHistory();
 
@@ -72,11 +88,27 @@ void main() {
       final state = viewModel.state as ShortenLinkSuccessState;
       expect(state.history, isEmpty);
     });
+
+    test('emits error state when clearHistory fails', () async {
+      when(
+        () => historyService.clearHistory(),
+      ).thenAnswer((_) async => 'Failed to clear history: disk full');
+      when(
+        () => historyService.getHistory(),
+      ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
+
+      await viewModel.clearHistory();
+
+      final state = viewModel.state as ShortenLinkErrorState;
+      expect(state.errorMessage, 'Failed to clear history: disk full');
+    });
   });
 
   group('shortenLink', () {
     test('emits loading then success on a valid url', () async {
-      when(() => historyService.getHistory()).thenAnswer((_) async => []);
+      when(
+        () => historyService.getHistory(),
+      ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
       when(() => repository.shortenLink(any())).thenAnswer(
         (_) async => (
           data: const ShortenLinkResponseDto(
@@ -89,7 +121,9 @@ void main() {
           error: null,
         ),
       );
-      when(() => historyService.saveEntry(any())).thenAnswer((_) async {});
+      when(
+        () => historyService.saveEntry(any()),
+      ).thenAnswer((_) async => null);
 
       final expectation = expectLater(
         viewModel.stream,
@@ -132,7 +166,7 @@ void main() {
         );
         when(
           () => historyService.getHistory(),
-        ).thenAnswer((_) async => history);
+        ).thenAnswer((_) async => (data: history, error: null));
 
         final expectation = expectLater(
           viewModel.stream,
@@ -152,6 +186,45 @@ void main() {
         await expectation;
 
         verifyNever(() => historyService.saveEntry(any()));
+      },
+    );
+
+    test(
+      'emits loading then error when saving the entry fails',
+      () async {
+        when(() => repository.shortenLink(any())).thenAnswer(
+          (_) async => (
+            data: const ShortenLinkResponseDto(
+              alias: 'abc123',
+              links: ShortenLinkLinksDto(
+                self: 'https://example.com',
+                short: 'https://short.io/abc123',
+              ),
+            ),
+            error: null,
+          ),
+        );
+        when(
+          () => historyService.saveEntry(any()),
+        ).thenAnswer((_) async => 'Failed to save history: disk full');
+        when(
+          () => historyService.getHistory(),
+        ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
+
+        final expectation = expectLater(
+          viewModel.stream,
+          emitsInOrder([
+            isA<ShortenLinkLoadingState>(),
+            isA<ShortenLinkErrorState>().having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              'Failed to save history: disk full',
+            ),
+          ]),
+        );
+
+        await viewModel.shortenLink('https://example.com');
+        await expectation;
       },
     );
   });

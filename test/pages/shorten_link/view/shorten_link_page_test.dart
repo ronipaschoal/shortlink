@@ -36,8 +36,10 @@ void main() {
 
     repository = _MockShortenLinkRepository();
     historyService = _MockShortcutHistoryService();
-    when(() => historyService.getHistory()).thenAnswer((_) async => []);
-    when(() => historyService.saveEntry(any())).thenAnswer((_) async {});
+    when(
+      () => historyService.getHistory(),
+    ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
+    when(() => historyService.saveEntry(any())).thenAnswer((_) async => null);
 
     getIt.registerLazySingleton<IShortenLinkRepository>(() => repository);
     getIt.registerLazySingleton<IShortcutHistoryService>(
@@ -75,13 +77,16 @@ void main() {
       ),
     );
     when(() => historyService.getHistory()).thenAnswer(
-      (_) async => [
-        const ShortcutEntry(
-          alias: 'abc123',
-          shortUrl: 'https://short.io/abc123',
-          originalUrl: 'https://example.com',
-        ),
-      ],
+      (_) async => (
+        data: [
+          const ShortcutEntry(
+            alias: 'abc123',
+            shortUrl: 'https://short.io/abc123',
+            originalUrl: 'https://example.com',
+          ),
+        ],
+        error: null,
+      ),
     );
 
     await tester.pumpWidget(
@@ -186,16 +191,22 @@ void main() {
       'the clear history button clears the history and becomes disabled',
       (tester) async {
     when(() => historyService.getHistory()).thenAnswer(
-      (_) async => [
-        const ShortcutEntry(
-          alias: 'abc123',
-          shortUrl: 'https://short.io/abc123',
-          originalUrl: 'https://example.com',
-        ),
-      ],
+      (_) async => (
+        data: [
+          const ShortcutEntry(
+            alias: 'abc123',
+            shortUrl: 'https://short.io/abc123',
+            originalUrl: 'https://example.com',
+          ),
+        ],
+        error: null,
+      ),
     );
     when(() => historyService.clearHistory()).thenAnswer((_) async {
-      when(() => historyService.getHistory()).thenAnswer((_) async => []);
+      when(
+        () => historyService.getHistory(),
+      ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
+      return null;
     });
 
     await tester.pumpWidget(
@@ -221,18 +232,21 @@ void main() {
       'renders a separated card per history entry when there is more than one',
       (tester) async {
     when(() => historyService.getHistory()).thenAnswer(
-      (_) async => [
-        const ShortcutEntry(
-          alias: 'first',
-          shortUrl: 'https://short.io/first',
-          originalUrl: 'https://example.com/first',
-        ),
-        const ShortcutEntry(
-          alias: 'second',
-          shortUrl: 'https://short.io/second',
-          originalUrl: 'https://example.com/second',
-        ),
-      ],
+      (_) async => (
+        data: [
+          const ShortcutEntry(
+            alias: 'first',
+            shortUrl: 'https://short.io/first',
+            originalUrl: 'https://example.com/first',
+          ),
+          const ShortcutEntry(
+            alias: 'second',
+            shortUrl: 'https://short.io/second',
+            originalUrl: 'https://example.com/second',
+          ),
+        ],
+        error: null,
+      ),
     );
 
     await tester.pumpWidget(
@@ -243,5 +257,7 @@ void main() {
     expect(find.byType(Card), findsNWidgets(2));
     expect(find.text('https://short.io/first'), findsOneWidget);
     expect(find.text('https://short.io/second'), findsOneWidget);
+    expect(find.byKey(const ValueKey('first')), findsOneWidget);
+    expect(find.byKey(const ValueKey('second')), findsOneWidget);
   });
 }

@@ -21,53 +21,65 @@ class ShortenLinkViewModel extends Cubit<ShortenLinkState> {
        super(ShortenLinkInitialState());
 
   Future<void> loadHistory() async {
-    final history = await _historyService.getHistory();
-    emit(ShortenLinkSuccessState(null, history));
+    final (:data, :error) = await _historyService.getHistory();
+
+    if (error != null) {
+      emit(ShortenLinkErrorState(error, data ?? const []));
+      return;
+    }
+
+    emit(ShortenLinkSuccessState(null, data ?? const []));
   }
 
   Future<void> clearHistory() async {
-    await _historyService.clearHistory();
+    final error = await _historyService.clearHistory();
+
+    if (error != null) {
+      final history = await _historyService.getHistory();
+      emit(ShortenLinkErrorState(error, history.data ?? const []));
+      return;
+    }
+
     await loadHistory();
   }
 
   Future<void> shortenLink(String url) async {
     emit(ShortenLinkLoadingState());
 
-    try {
-      final request = ShortenLinkRequestDto(url: url);
-      final (:data, :error) = await _repository.shortenLink(request);
+    final request = ShortenLinkRequestDto(url: url);
+    final (:data, :error) = await _repository.shortenLink(request);
 
-      if (error != null || data == null) {
-        emit(
-          ShortenLinkErrorState(
-            error ?? 'Failed to shorten the link: unknown error',
-            await _historyService.getHistory(),
-          ),
-        );
-        return;
-      }
-
-      await _historyService.saveEntry(
-        ShortcutEntry(
-          alias: data.alias,
-          shortUrl: data.links.short,
-          originalUrl: url,
-        ),
-      );
-
-      emit(
-        ShortenLinkSuccessState(
-          data.links.short,
-          await _historyService.getHistory(),
-        ),
-      );
-    } catch (e) {
+    if (error != null || data == null) {
+      final history = await _historyService.getHistory();
       emit(
         ShortenLinkErrorState(
-          'Failed to shorten the link: ${e.toString()}',
-          await _historyService.getHistory(),
+          error ?? 'Failed to shorten the link: unknown error',
+          history.data ?? const [],
         ),
       );
+      return;
     }
+
+    final saveError = await _historyService.saveEntry(
+      ShortcutEntry(
+        alias: data.alias,
+        shortUrl: data.links.short,
+        originalUrl: url,
+      ),
+    );
+
+    final history = await _historyService.getHistory();
+
+    if (saveError != null || history.error != null) {
+      emit(
+        ShortenLinkErrorState(
+          saveError ?? history.error!,
+          history.data ?? const [],
+        ),
+      );
+      return;
+    }
+
+    emit(ShortenLinkSuccessState(data.links.short, history.data ?? const []));
   }
 }

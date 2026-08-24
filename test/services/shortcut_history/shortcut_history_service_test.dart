@@ -4,26 +4,41 @@ import 'package:shortlink/models/shortcut_entry.dart';
 import 'package:shortlink/services/shortcut_history/shortcut_history_service.dart';
 
 void main() {
+  late SharedPreferences prefs;
   late ShortcutHistoryService service;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    service = ShortcutHistoryService(await SharedPreferences.getInstance());
+    prefs = await SharedPreferences.getInstance();
+    service = ShortcutHistoryService(prefs);
   });
 
   test('getHistory returns an empty list when nothing was saved', () async {
-    expect(await service.getHistory(), isEmpty);
+    final result = await service.getHistory();
+
+    expect(result.error, isNull);
+    expect(result.data, isEmpty);
   });
 
-  test('saveEntry persists an entry retrievable via getHistory', () async {
+  test('getHistory returns an error when the stored JSON is corrupted', () async {
+    await prefs.setString('shortcut_history', 'not valid json');
+
+    final result = await service.getHistory();
+
+    expect(result.data, isNull);
+    expect(result.error, contains('Failed to load history'));
+  });
+
+  test('saveEntry returns null and persists an entry retrievable via getHistory',
+      () async {
     const entry = ShortcutEntry(
       alias: 'abc123',
       shortUrl: 'https://short.io/abc123',
       originalUrl: 'https://example.com',
     );
 
-    await service.saveEntry(entry);
-    final history = await service.getHistory();
+    expect(await service.saveEntry(entry), isNull);
+    final history = (await service.getHistory()).data!;
 
     expect(history, hasLength(1));
     expect(history.first.alias, entry.alias);
@@ -45,7 +60,7 @@ void main() {
 
     await service.saveEntry(first);
     await service.saveEntry(second);
-    final history = await service.getHistory();
+    final history = (await service.getHistory()).data!;
 
     expect(history.map((e) => e.alias), [second.alias, first.alias]);
   });
@@ -61,7 +76,7 @@ void main() {
       );
     }
 
-    final history = await service.getHistory();
+    final history = (await service.getHistory()).data!;
 
     expect(history, hasLength(5));
     expect(history.map((e) => e.alias), [
@@ -89,13 +104,14 @@ void main() {
       ),
     );
 
-    final history = await service.getHistory();
+    final history = (await service.getHistory()).data!;
 
     expect(history, hasLength(1));
     expect(history.first.originalUrl, 'https://example.com/updated');
   });
 
-  test('clearHistory removes all persisted entries', () async {
+  test('clearHistory returns null and removes all persisted entries',
+      () async {
     await service.saveEntry(
       const ShortcutEntry(
         alias: 'abc123',
@@ -104,8 +120,8 @@ void main() {
       ),
     );
 
-    await service.clearHistory();
+    expect(await service.clearHistory(), isNull);
 
-    expect(await service.getHistory(), isEmpty);
+    expect((await service.getHistory()).data, isEmpty);
   });
 }

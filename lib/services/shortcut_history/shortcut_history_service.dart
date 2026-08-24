@@ -17,33 +17,53 @@ class ShortcutHistoryService implements IShortcutHistoryService {
   ShortcutHistoryService(this._prefs);
 
   @override
-  Future<List<ShortcutEntry>> getHistory() async {
-    final raw = _prefs.getString(_historyKey);
-    if (raw == null || raw.isEmpty) return [];
+  Future<ShortcutHistoryResult> getHistory() async {
+    try {
+      final raw = _prefs.getString(_historyKey);
+      if (raw == null || raw.isEmpty) {
+        return (data: <ShortcutEntry>[], error: null);
+      }
 
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list
-        .map((e) => ShortcutEntry.fromJson(e as Map<String, dynamic>))
-        .toList();
+      final list = jsonDecode(raw) as List<dynamic>;
+      final entries = list
+          .map((e) => ShortcutEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      return (data: entries, error: null);
+    } catch (e) {
+      return (data: null, error: 'Failed to load history: ${e.toString()}');
+    }
   }
 
   @override
-  Future<void> saveEntry(ShortcutEntry entry) async {
-    final current = await getHistory();
+  Future<String?> saveEntry(ShortcutEntry entry) async {
+    try {
+      final current = await getHistory();
+      final existing = current.data ?? <ShortcutEntry>[];
 
-    final updated = [
-      entry,
-      ...current.where((e) => e.alias != entry.alias),
-    ];
+      final updated = [
+        entry,
+        ...existing.where((e) => e.alias != entry.alias),
+      ];
 
-    await _prefs.setString(
-      _historyKey,
-      jsonEncode(updated.map((e) => e.toJson()).toList()),
-    );
+      await _prefs.setString(
+        _historyKey,
+        jsonEncode(updated.map((e) => e.toJson()).toList()),
+      );
+
+      return null;
+    } catch (e) {
+      return 'Failed to save history: ${e.toString()}';
+    }
   }
 
   @override
-  Future<void> clearHistory() async {
-    await _prefs.remove(_historyKey);
+  Future<String?> clearHistory() async {
+    try {
+      await _prefs.remove(_historyKey);
+      return null;
+    } catch (e) {
+      return 'Failed to clear history: ${e.toString()}';
+    }
   }
 }
