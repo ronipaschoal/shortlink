@@ -1,0 +1,152 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shortlink/models/shortcut_entry.dart';
+import 'package:shortlink/pages/shorten_link/view_model/shorten_link_view_model.dart';
+import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_request_dto.dart';
+import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_response_dto.dart';
+import 'package:shortlink/repositories/shorten_link/shorten_link_repository_interface.dart';
+import 'package:shortlink/services/shortcut_history/shortcut_history_service_interface.dart';
+
+class _MockShortenLinkRepository extends Mock
+    implements IShortenLinkRepository {}
+
+class _MockShortcutHistoryService extends Mock
+    implements IShortcutHistoryService {}
+
+void main() {
+  late _MockShortenLinkRepository repository;
+  late _MockShortcutHistoryService historyService;
+  late ShortenLinkViewModel viewModel;
+
+  setUpAll(() {
+    registerFallbackValue(const ShortenLinkRequestDto(url: ''));
+    registerFallbackValue(
+      const ShortcutEntry(alias: '', shortUrl: '', originalUrl: ''),
+    );
+  });
+
+  setUp(() {
+    repository = _MockShortenLinkRepository();
+    historyService = _MockShortcutHistoryService();
+    viewModel = ShortenLinkViewModel(
+      repository: repository,
+      historyService: historyService,
+    );
+  });
+
+  tearDown(() {
+    viewModel.close();
+  });
+
+  test('initial state is ShortenLinkInitialState', () {
+    expect(viewModel.state, isA<ShortenLinkInitialState>());
+  });
+
+  group('loadHistory', () {
+    test('emits success state with the persisted history', () async {
+      final history = [
+        const ShortcutEntry(
+          alias: 'abc123',
+          shortUrl: 'https://short.io/abc123',
+          originalUrl: 'https://example.com',
+        ),
+      ];
+      when(() => historyService.getHistory()).thenAnswer((_) async => history);
+
+      await viewModel.loadHistory();
+
+      final state = viewModel.state as ShortenLinkSuccessState;
+      expect(state.shortenedLink, isNull);
+      expect(state.history, history);
+    });
+  });
+
+  group('clearHistory', () {
+    test('clears the history then reloads it as empty', () async {
+      when(() => historyService.clearHistory()).thenAnswer((_) async {});
+      when(() => historyService.getHistory()).thenAnswer((_) async => []);
+
+      await viewModel.clearHistory();
+
+      verify(() => historyService.clearHistory()).called(1);
+      final state = viewModel.state as ShortenLinkSuccessState;
+      expect(state.history, isEmpty);
+    });
+  });
+
+  group('shortenLink', () {
+    test('emits loading then success on a valid url', () async {
+      when(() => historyService.getHistory()).thenAnswer((_) async => []);
+      when(() => repository.shortenLink(any())).thenAnswer(
+        (_) async => const ShortenLinkResponseDto(
+          alias: 'abc123',
+          links: ShortenLinkLinksDto(
+            self: 'https://example.com',
+            short: 'https://short.io/abc123',
+          ),
+        ),
+      );
+      when(() => historyService.saveEntry(any())).thenAnswer((_) async {});
+
+      final expectation = expectLater(
+        viewModel.stream,
+        emitsInOrder([
+          isA<ShortenLinkLoadingState>(),
+          isA<ShortenLinkSuccessState>().having(
+            (s) => s.shortenedLink,
+            'shortenedLink',
+            'https://short.io/abc123',
+          ),
+        ]),
+      );
+
+      await viewModel.shortenLink('https://example.com');
+      await expectation;
+
+      final captured =
+          verify(() => historyService.saveEntry(captureAny())).captured;
+      final savedEntry = captured.single as ShortcutEntry;
+      expect(savedEntry.alias, 'abc123');
+      expect(savedEntry.shortUrl, 'https://short.io/abc123');
+      expect(savedEntry.originalUrl, 'https://example.com');
+    });
+
+    test(
+      'emits loading then error with the reloaded history when the repository throws',
+      () async {
+        final history = [
+          const ShortcutEntry(
+            alias: 'abc123',
+            shortUrl: 'https://short.io/abc123',
+            originalUrl: 'https://example.com',
+          ),
+        ];
+        when(
+          () => repository.shortenLink(any()),
+        ).thenThrow(Exception('network down'));
+        when(
+          () => historyService.getHistory(),
+        ).thenAnswer((_) async => history);
+
+        final expectation = expectLater(
+          viewModel.stream,
+          emitsInOrder([
+            isA<ShortenLinkLoadingState>(),
+            isA<ShortenLinkErrorState>()
+                .having(
+                  (s) => s.errorMessage,
+                  'errorMessage',
+                  contains('Failed to shorten the link'),
+                )
+                .having((s) => s.history, 'history', history),
+          ]),
+        );
+
+        await viewModel.shortenLink('https://example.com');
+        await expectation;
+
+        verifyNever(() => historyService.saveEntry(any()));
+      },
+    );
+  });
+}
