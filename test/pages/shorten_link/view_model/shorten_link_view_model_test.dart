@@ -155,7 +155,7 @@ void main() {
           const ShortcutEntry(
             alias: 'abc123',
             shortUrl: 'https://short.io/abc123',
-            originalUrl: 'https://example.com',
+            originalUrl: 'https://other.com',
           ),
         ];
         when(() => repository.shortenLink(any())).thenAnswer(
@@ -225,6 +225,94 @@ void main() {
 
         await viewModel.shortenLink('https://example.com');
         await expectation;
+      },
+    );
+
+    test(
+      'emits loading then error for an invalid url without calling the repository',
+      () async {
+        when(
+          () => historyService.getHistory(),
+        ).thenAnswer((_) async => (data: <ShortcutEntry>[], error: null));
+
+        final expectation = expectLater(
+          viewModel.stream,
+          emitsInOrder([
+            isA<ShortenLinkLoadingState>(),
+            isA<ShortenLinkErrorState>().having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              contains('valid URL'),
+            ),
+          ]),
+        );
+
+        await viewModel.shortenLink('not a url');
+        await expectation;
+
+        verifyNever(() => repository.shortenLink(any()));
+      },
+    );
+
+    test(
+      'emits loading then error when getHistory fails during the duplicate check',
+      () async {
+        when(() => historyService.getHistory()).thenAnswer(
+          (_) async =>
+              (data: null, error: 'Failed to load history: bad data'),
+        );
+
+        final expectation = expectLater(
+          viewModel.stream,
+          emitsInOrder([
+            isA<ShortenLinkLoadingState>(),
+            isA<ShortenLinkErrorState>().having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              'Failed to load history: bad data',
+            ),
+          ]),
+        );
+
+        await viewModel.shortenLink('https://example.com');
+        await expectation;
+
+        verifyNever(() => repository.shortenLink(any()));
+      },
+    );
+
+    test(
+      'reuses the existing short url when it is already in the history, '
+      'without calling the repository',
+      () async {
+        final history = [
+          const ShortcutEntry(
+            alias: 'abc123',
+            shortUrl: 'https://short.io/abc123',
+            originalUrl: 'https://example.com',
+          ),
+        ];
+        when(
+          () => historyService.getHistory(),
+        ).thenAnswer((_) async => (data: history, error: null));
+
+        final expectation = expectLater(
+          viewModel.stream,
+          emitsInOrder([
+            isA<ShortenLinkLoadingState>(),
+            isA<ShortenLinkSuccessState>().having(
+              (s) => s.shortenedLink,
+              'shortenedLink',
+              'https://short.io/abc123',
+            ),
+          ]),
+        );
+
+        await viewModel.shortenLink('https://example.com');
+        await expectation;
+
+        verifyNever(() => repository.shortenLink(any()));
+        verifyNever(() => historyService.saveEntry(any()));
       },
     );
   });

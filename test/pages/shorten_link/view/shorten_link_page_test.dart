@@ -76,18 +76,21 @@ void main() {
         error: null,
       ),
     );
-    when(() => historyService.getHistory()).thenAnswer(
-      (_) async => (
-        data: [
-          const ShortcutEntry(
-            alias: 'abc123',
-            shortUrl: 'https://short.io/abc123',
-            originalUrl: 'https://example.com',
-          ),
-        ],
-        error: null,
-      ),
-    );
+    when(() => historyService.saveEntry(any())).thenAnswer((_) async {
+      when(() => historyService.getHistory()).thenAnswer(
+        (_) async => (
+          data: [
+            const ShortcutEntry(
+              alias: 'abc123',
+              shortUrl: 'https://short.io/abc123',
+              originalUrl: 'https://example.com',
+            ),
+          ],
+          error: null,
+        ),
+      );
+      return null;
+    });
 
     await tester.pumpWidget(
       const MaterialApp(home: ShortenLinkPage()),
@@ -104,6 +107,7 @@ void main() {
     );
     expect(find.text('History'), findsOneWidget);
     expect(find.text('https://short.io/abc123'), findsOneWidget);
+    verify(() => repository.shortenLink(any())).called(1);
   });
 
   testWidgets('a failed shorten shows an error snackbar', (tester) async {

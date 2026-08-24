@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shortlink/core/di/dependencies.dart';
+import 'package:shortlink/core/utils/shortcut_entry_lookup.dart';
+import 'package:shortlink/core/utils/url_validator.dart';
 import 'package:shortlink/models/shortcut_entry.dart';
 import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_request_dto.dart';
 import 'package:shortlink/repositories/shorten_link/shorten_link_repository_interface.dart';
@@ -46,15 +48,40 @@ class ShortenLinkViewModel extends Cubit<ShortenLinkState> {
   Future<void> shortenLink(String url) async {
     emit(ShortenLinkLoadingState());
 
+    if (!isValidUrl(url)) {
+      final history = await _historyService.getHistory();
+      emit(
+        ShortenLinkErrorState(
+          'Enter a valid URL, including the http:// or https:// scheme.',
+          history.data ?? const [],
+        ),
+      );
+      return;
+    }
+
+    final history = await _historyService.getHistory();
+
+    if (history.error != null) {
+      emit(ShortenLinkErrorState(history.error!, const []));
+      return;
+    }
+
+    final currentHistory = history.data ?? const <ShortcutEntry>[];
+    final existingEntry = findEntryForUrl(currentHistory, url);
+
+    if (existingEntry != null) {
+      emit(ShortenLinkSuccessState(existingEntry.shortUrl, currentHistory));
+      return;
+    }
+
     final request = ShortenLinkRequestDto(url: url);
     final (:data, :error) = await _repository.shortenLink(request);
 
     if (error != null || data == null) {
-      final history = await _historyService.getHistory();
       emit(
         ShortenLinkErrorState(
           error ?? 'Failed to shorten the link: unknown error',
-          history.data ?? const [],
+          currentHistory,
         ),
       );
       return;
@@ -68,18 +95,23 @@ class ShortenLinkViewModel extends Cubit<ShortenLinkState> {
       ),
     );
 
-    final history = await _historyService.getHistory();
+    final updatedHistory = await _historyService.getHistory();
 
-    if (saveError != null || history.error != null) {
+    if (saveError != null || updatedHistory.error != null) {
       emit(
         ShortenLinkErrorState(
-          saveError ?? history.error!,
-          history.data ?? const [],
+          saveError ?? updatedHistory.error!,
+          updatedHistory.data ?? const [],
         ),
       );
       return;
     }
 
-    emit(ShortenLinkSuccessState(data.links.short, history.data ?? const []));
+    emit(
+      ShortenLinkSuccessState(
+        data.links.short,
+        updatedHistory.data ?? const [],
+      ),
+    );
   }
 }
