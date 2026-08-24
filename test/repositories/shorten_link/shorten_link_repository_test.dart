@@ -30,11 +30,14 @@ void main() {
         short: 'https://short.io/abc123',
       ),
     );
-    when(() => service.shortenLink(request)).thenAnswer((_) async => response);
+    when(() => service.shortenLink(request)).thenAnswer(
+      (_) async => (data: response, error: null),
+    );
 
     final result = await repository.shortenLink(request);
 
-    expect(result, response);
+    expect(result.data, response);
+    expect(result.error, isNull);
     verify(() => service.shortenLink(request)).called(1);
   });
 }

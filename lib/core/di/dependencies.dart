@@ -21,7 +21,6 @@ sealed class Dependencies {
     _getIt.registerLazySingleton<Dio>(
       () => Dio(
         BaseOptions(
-          baseUrl: 'https://url-shortener-server.onrender.com/api/alias',
           connectTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 15),
           headers: {

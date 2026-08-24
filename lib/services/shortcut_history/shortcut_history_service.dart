@@ -4,6 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shortlink/models/shortcut_entry.dart';
 import 'package:shortlink/services/shortcut_history/shortcut_history_service_interface.dart';
 
+/// [IShortcutHistoryService] backed by [SharedPreferences].
+///
+/// Entries are stored as a JSON array under a single preferences key,
+/// newest first. Saving replaces any existing entry with the same
+/// [ShortcutEntry.alias] instead of duplicating it.
 class ShortcutHistoryService implements IShortcutHistoryService {
   static const _historyKey = 'shortcut_history';
 
@@ -29,7 +34,7 @@ class ShortcutHistoryService implements IShortcutHistoryService {
     final updated = [
       entry,
       ...current.where((e) => e.alias != entry.alias),
-    ].take(3).toList();
+    ];
 
     await _prefs.setString(
       _historyKey,

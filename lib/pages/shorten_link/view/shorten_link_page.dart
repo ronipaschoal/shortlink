@@ -145,8 +145,13 @@ class _ShortenLinkPageState extends State<ShortenLinkPage> {
                         itemCount: history.length,
                         separatorBuilder: (context, index) =>
                             const SizedBox(height: SlSpacing.xs),
-                        itemBuilder: (context, index) =>
-                            ShortcutHistoryCard(entry: history[index]),
+                        itemBuilder: (context, index) => ShortcutHistoryCard(
+                          // Keyed by alias so Flutter tracks each card by
+                          // identity, not list position, when the history
+                          // reorders after a new entry is saved.
+                          key: ValueKey(history[index].alias),
+                          entry: history[index],
+                        ),
                       ),
                     ),
                   },

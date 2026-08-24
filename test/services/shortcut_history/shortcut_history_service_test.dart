@@ -50,7 +50,7 @@ void main() {
     expect(history.map((e) => e.alias), [second.alias, first.alias]);
   });
 
-  test('saveEntry caps history at 3 entries', () async {
+  test('saveEntry keeps every entry, newest first', () async {
     for (var i = 0; i < 5; i++) {
       await service.saveEntry(
         ShortcutEntry(
@@ -63,8 +63,14 @@ void main() {
 
     final history = await service.getHistory();
 
-    expect(history, hasLength(3));
-    expect(history.map((e) => e.alias), ['alias4', 'alias3', 'alias2']);
+    expect(history, hasLength(5));
+    expect(history.map((e) => e.alias), [
+      'alias4',
+      'alias3',
+      'alias2',
+      'alias1',
+      'alias0',
+    ]);
   });
 
   test('saveEntry replaces an existing entry with the same alias', () async {

@@ -10,6 +10,7 @@ import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_request_dt
 import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_response_dto.dart';
 import 'package:shortlink/repositories/shorten_link/shorten_link_repository_interface.dart';
 import 'package:shortlink/services/shortcut_history/shortcut_history_service_interface.dart';
+import 'package:shortlink/services/shorten_link/shorten_link_service_interface.dart';
 import 'package:shortlink/ui/widgets/sl_skeleton.dart';
 
 class _MockShortenLinkRepository extends Mock
@@ -62,12 +63,15 @@ void main() {
   testWidgets('shortening a url shows a success snackbar and the history',
       (tester) async {
     when(() => repository.shortenLink(any())).thenAnswer(
-      (_) async => const ShortenLinkResponseDto(
-        alias: 'abc123',
-        links: ShortenLinkLinksDto(
-          self: 'https://example.com',
-          short: 'https://short.io/abc123',
+      (_) async => (
+        data: const ShortenLinkResponseDto(
+          alias: 'abc123',
+          links: ShortenLinkLinksDto(
+            self: 'https://example.com',
+            short: 'https://short.io/abc123',
+          ),
         ),
+        error: null,
       ),
     );
     when(() => historyService.getHistory()).thenAnswer(
@@ -98,8 +102,12 @@ void main() {
   });
 
   testWidgets('a failed shorten shows an error snackbar', (tester) async {
-    when(() => repository.shortenLink(any()))
-        .thenThrow(Exception('network down'));
+    when(() => repository.shortenLink(any())).thenAnswer(
+      (_) async => (
+        data: null,
+        error: 'Failed to shorten the link: network down',
+      ),
+    );
 
     await tester.pumpWidget(
       const MaterialApp(home: ShortenLinkPage()),
@@ -116,12 +124,15 @@ void main() {
   testWidgets('submitting the url field via the keyboard also shortens it',
       (tester) async {
     when(() => repository.shortenLink(any())).thenAnswer(
-      (_) async => const ShortenLinkResponseDto(
-        alias: 'abc123',
-        links: ShortenLinkLinksDto(
-          self: 'https://example.com',
-          short: 'https://short.io/abc123',
+      (_) async => (
+        data: const ShortenLinkResponseDto(
+          alias: 'abc123',
+          links: ShortenLinkLinksDto(
+            self: 'https://example.com',
+            short: 'https://short.io/abc123',
+          ),
         ),
+        error: null,
       ),
     );
 
@@ -141,7 +152,7 @@ void main() {
   });
 
   testWidgets('shows a skeleton loading list while shortening', (tester) async {
-    final completer = Completer<ShortenLinkResponseDto>();
+    final completer = Completer<ShortenLinkResult>();
     when(() => repository.shortenLink(any()))
         .thenAnswer((_) => completer.future);
 
@@ -158,15 +169,16 @@ void main() {
     expect(find.byType(SlSkeleton), findsWidgets);
     expect(find.text('No history available.'), findsNothing);
 
-    completer.complete(
-      const ShortenLinkResponseDto(
+    completer.complete((
+      data: const ShortenLinkResponseDto(
         alias: 'abc123',
         links: ShortenLinkLinksDto(
           self: 'https://example.com',
           short: 'https://short.io/abc123',
         ),
       ),
-    );
+      error: null,
+    ));
     await tester.pumpAndSettle();
   });
 

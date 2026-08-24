@@ -78,10 +78,7 @@ void main() {
 
     final dio = Dependencies.resolve<Dio>();
 
-    expect(
-      dio.options.baseUrl,
-      'https://url-shortener-server.onrender.com/api/alias',
-    );
+    expect(dio.options.baseUrl, isEmpty);
 
     expect(dio.options.connectTimeout, const Duration(seconds: 15));
 

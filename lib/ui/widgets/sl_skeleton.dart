@@ -2,9 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:shortlink/ui/tokens/sl_color.dart';
 
 /// A pulsing placeholder box used to indicate loading content.
+///
+/// Example, standing in for a two-line card while data loads:
+/// ```dart
+/// Column(
+///   crossAxisAlignment: CrossAxisAlignment.start,
+///   spacing: SlSpacing.xs2,
+///   children: const [
+///     SlSkeleton(height: 12, width: 160),
+///     SlSkeleton(height: 16, width: 200),
+///   ],
+/// )
+/// ```
 class SlSkeleton extends StatefulWidget {
+  /// Box width. Defaults to filling the available width.
   final double width;
+
+  /// Box height.
   final double height;
+
+  /// Corner radius of the placeholder box. Defaults to a 4px radius.
   final BorderRadius borderRadius;
 
   const SlSkeleton({

@@ -1,37 +1,37 @@
 # shortlink
 
-Aplicativo Flutter cliente de um encurtador de URLs, consumindo a API pública em `https://url-shortener-server.onrender.com/api/alias`.
+Flutter client app for a URL shortener, consuming the public API at `https://url-shortener-server.onrender.com/api/alias`.
 
-## Funcionalidades
+## Features
 
-- Encurtar uma URL e visualizar o link gerado.
-- Histórico local dos 3 links encurtados mais recentes (persistido com `shared_preferences`), com opção de copiar cada link e de limpar o histórico.
+- Shorten a URL and view the generated link.
+- Local history of the shortened links (persisted with `shared_preferences`), with an option to copy each link and to clear the history.
 
 ## Stack
 
 - Flutter / Dart
-- `flutter_bloc` (Cubit) para gerenciamento de estado
-- `get_it` para injeção de dependências
-- `dio` para chamadas HTTP
-- `shared_preferences` para persistência local
+- `flutter_bloc` (Cubit) for state management
+- `get_it` for dependency injection
+- `dio` for HTTP calls
+- `shared_preferences` for local persistence
 
-## Arquitetura
+## Architecture
 
-O projeto segue uma camada estrita `view → view_model (Cubit) → repository → service → core/network`, com cada camada dependendo apenas de interfaces (`abstract interface class`) da camada abaixo, registradas via `GetIt` em `lib/core/di/dependencies.dart`. Cada tela fica em `lib/pages/<feature>/`, dividida em `view/` e `view_model/`. Detalhes completos da arquitetura e convenções de código estão em [`CLAUDE.md`](CLAUDE.md).
+The project follows a strict `view → view_model (Cubit) → repository → service → core/network` layering, with each layer depending only on interfaces (`abstract interface class`) from the layer below, registered via `GetIt` in `lib/core/di/dependencies.dart`. Each screen lives in `lib/pages/<feature>/`, split into `view/` and `view_model/`. Full architecture details and code conventions are in [`CLAUDE.md`](CLAUDE.md).
 
-## Como rodar
+## Running
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-## Testes
+## Tests
 
 ```bash
 flutter analyze
 flutter test
-flutter test --coverage   # gera coverage/lcov.info
+flutter test --coverage   # generates coverage/lcov.info
 ```
 
-A pasta `test/` espelha a estrutura de `lib/` — o teste de cada arquivo fica no mesmo caminho relativo, com sufixo `_test.dart`.
+The `test/` folder mirrors the `lib/` structure — each file's test lives at the same relative path, suffixed with `_test.dart`.

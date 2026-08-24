@@ -78,12 +78,15 @@ void main() {
     test('emits loading then success on a valid url', () async {
       when(() => historyService.getHistory()).thenAnswer((_) async => []);
       when(() => repository.shortenLink(any())).thenAnswer(
-        (_) async => const ShortenLinkResponseDto(
-          alias: 'abc123',
-          links: ShortenLinkLinksDto(
-            self: 'https://example.com',
-            short: 'https://short.io/abc123',
+        (_) async => (
+          data: const ShortenLinkResponseDto(
+            alias: 'abc123',
+            links: ShortenLinkLinksDto(
+              self: 'https://example.com',
+              short: 'https://short.io/abc123',
+            ),
           ),
+          error: null,
         ),
       );
       when(() => historyService.saveEntry(any())).thenAnswer((_) async {});
@@ -112,7 +115,7 @@ void main() {
     });
 
     test(
-      'emits loading then error with the reloaded history when the repository throws',
+      'emits loading then error with the reloaded history when the repository returns an error',
       () async {
         final history = [
           const ShortcutEntry(
@@ -121,9 +124,12 @@ void main() {
             originalUrl: 'https://example.com',
           ),
         ];
-        when(
-          () => repository.shortenLink(any()),
-        ).thenThrow(Exception('network down'));
+        when(() => repository.shortenLink(any())).thenAnswer(
+          (_) async => (
+            data: null,
+            error: 'Failed to shorten the link: network down',
+          ),
+        );
         when(
           () => historyService.getHistory(),
         ).thenAnswer((_) async => history);

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shortlink/core/network/http_client_interface.dart';
 import 'package:shortlink/core/network/http_response.dart';
+import 'package:shortlink/core/network/endpoints.dart';
 import 'package:shortlink/repositories/shorten_link/dtos/shorten_link_request_dto.dart';
 import 'package:shortlink/services/shorten_link/shorten_link_service.dart';
 
@@ -20,7 +21,7 @@ void main() {
     test('posts to the base path with the request body and parses the DTO',
         () async {
       when(() => client.post<Map<String, dynamic>>(
-            '',
+            Endpoints.shortenLink,
             data: {'url': 'https://example.com'},
           )).thenAnswer(
         (_) async => const HttpResponse(
@@ -38,22 +39,37 @@ void main() {
         const ShortenLinkRequestDto(url: 'https://example.com'),
       );
 
-      expect(result.alias, 'abc123');
-      expect(result.links.short, 'https://short.io/abc123');
+      expect(result.error, isNull);
+      expect(result.data?.alias, 'abc123');
+      expect(result.data?.links.short, 'https://short.io/abc123');
     });
 
-    test('throws when the response body is empty', () async {
+    test('returns an error when the response body is empty', () async {
       when(() => client.post<Map<String, dynamic>>(
-            '',
+            Endpoints.shortenLink,
             data: any(named: 'data'),
           )).thenAnswer((_) async => const HttpResponse(data: null));
 
-      expect(
-        () => service.shortenLink(
-          const ShortenLinkRequestDto(url: 'https://example.com'),
-        ),
-        throwsException,
+      final result = await service.shortenLink(
+        const ShortenLinkRequestDto(url: 'https://example.com'),
       );
+
+      expect(result.data, isNull);
+      expect(result.error, contains('Failed to shorten the link'));
+    });
+
+    test('returns an error when the client throws', () async {
+      when(() => client.post<Map<String, dynamic>>(
+            Endpoints.shortenLink,
+            data: any(named: 'data'),
+          )).thenThrow(Exception('connection refused'));
+
+      final result = await service.shortenLink(
+        const ShortenLinkRequestDto(url: 'https://example.com'),
+      );
+
+      expect(result.data, isNull);
+      expect(result.error, contains('connection refused'));
     });
   });
 }

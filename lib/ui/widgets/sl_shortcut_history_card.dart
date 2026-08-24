@@ -5,6 +5,17 @@ import 'package:shortlink/ui/tokens/sl_color.dart';
 import 'package:shortlink/ui/tokens/sl_spacing.dart';
 import 'package:shortlink/ui/widgets/sl_snackbar.dart';
 
+/// Displays one [ShortcutEntry] from the shorten-link history: the original
+/// URL, the shortened URL, and a button to copy the shortened URL.
+///
+/// Example:
+/// ```dart
+/// ListView.separated(
+///   itemCount: history.length,
+///   separatorBuilder: (context, index) => const SizedBox(height: SlSpacing.xs),
+///   itemBuilder: (context, index) => ShortcutHistoryCard(entry: history[index]),
+/// )
+/// ```
 class ShortcutHistoryCard extends StatelessWidget {
   final ShortcutEntry entry;
 

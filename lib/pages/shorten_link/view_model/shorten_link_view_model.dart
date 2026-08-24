@@ -35,19 +35,29 @@ class ShortenLinkViewModel extends Cubit<ShortenLinkState> {
 
     try {
       final request = ShortenLinkRequestDto(url: url);
-      final response = await _repository.shortenLink(request);
+      final (:data, :error) = await _repository.shortenLink(request);
+
+      if (error != null || data == null) {
+        emit(
+          ShortenLinkErrorState(
+            error ?? 'Failed to shorten the link: unknown error',
+            await _historyService.getHistory(),
+          ),
+        );
+        return;
+      }
 
       await _historyService.saveEntry(
         ShortcutEntry(
-          alias: response.alias,
-          shortUrl: response.links.short,
+          alias: data.alias,
+          shortUrl: data.links.short,
           originalUrl: url,
         ),
       );
 
       emit(
         ShortenLinkSuccessState(
-          response.links.short,
+          data.links.short,
           await _historyService.getHistory(),
         ),
       );

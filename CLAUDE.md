@@ -28,7 +28,7 @@ There is no CI config, formatter script, or build script beyond the standard Flu
 - **Repository vs. service**: the repository (`lib/repositories/<feature>/`) is a thin pass-through to the service (`lib/services/<feature>/`) — the split exists so the view-model layer never talks to a service or `IHttpClient` directly. DTOs for a feature's API responses/requests live in `lib/repositories/<feature>/dtos/` with `fromJson`/`toJson`.
 - **`IHttpClient`** (`lib/core/network/`) wraps `dio` behind `get`/`post`/`put`/`delete` returning a generic `HttpResponse<T>`. Never call `dio` directly outside `DioHttpClient`.
 - **Design tokens**: `lib/ui/tokens/sl_color.dart` (`SlColors`) and `sl_spacing.dart` (`SlSpacing`) are the only source of colors/spacing values — don't hardcode `Color(...)` or raw doubles in widgets. `lib/ui/widgets/sl_scaffold.dart` (`SlScaffold`) is the shared screen shell (title, actions, body padding) and should wrap every screen instead of a bare `Scaffold`.
-- **Local persistence**: `IShortcutHistoryService` (`lib/services/shortcut_history/`) stores the last 3 shortened links in `shared_preferences` as JSON, keyed by alias (newest first, duplicates by alias replaced rather than duplicated).
+- **Local persistence**: `IShortcutHistoryService` (`lib/services/shortcut_history/`) stores all shortened links in `shared_preferences` as JSON, keyed by alias (newest first, duplicates by alias replaced rather than duplicated).
 
 ## Testing conventions
 
